@@ -1,0 +1,68 @@
+/* OBS Browser Source needs these specific styles for transparency */
+html.overlay-html,
+body.overlay-body {
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  overflow: hidden !important;
+  width: 100vw !important;
+  height: 100vh !important;
+}
+
+/* Hide Next.js dev indicators */
+[data-nextjs-dialog-overlay],
+[data-nextjs-dialog],
+nextjs-portal,
+#__next-build-watcher,
+[data-next-mark],
+[class^="__className_"],
+[class*=" __className_"] {
+  display: none !important;
+}
+
+/* Make sure the root container is also transparent */
+#__next {
+  background: transparent !important;
+}
+
+/* Colors for alerts */
+.text-neon-purple {
+  color: #a855f7;
+}
+
+.text-neon-cyan {
+  color: #22d3ee;
+}
+
+.text-neon-pink {
+  color: #ec4899;
+}
+
+.text-glow-cyan {
+  text-shadow: 0 0 10px #22d3ee, 0 0 20px #22d3ee, 0 0 30px #22d3ee;
+}
+
+.border-neon-purple\/50 {
+  border-color: rgba(168, 85, 247, 0.5);
+}
+
+.border-neon-purple\/60 {
+  border-color: rgba(168, 85, 247, 0.6);
+}
+
+.shadow-neon-purple\/20 {
+  --tw-shadow-color: rgba(168, 85, 247, 0.2);
+}
+
+.shadow-neon-purple\/30 {
+  --tw-shadow-color: rgba(168, 85, 247, 0.3);
+}
+
+.from-neon-purple\/90 {
+  --tw-gradient-from: rgba(168, 85, 247, 0.9);
+}
+
+.to-neon-cyan\/90 {
+  --tw-gradient-to: rgba(34, 211, 238, 0.9);
+}
