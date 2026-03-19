@@ -39,14 +39,18 @@ export default function OBSOverlayPage() {
         if (!connected) setConnected(true)
         
         if (data.commands && data.commands.length > 0) {
+          console.log("[v0] OBS: Received", data.commands.length, "commands. Queue size:", data.queueSize)
           data.commands.forEach((cmd: { id: string; command: OverlayCommand }) => {
+            console.log("[v0] OBS: Processing command:", cmd.command.type)
             lastCommandIdRef.current = cmd.id
             handleCommand(cmd.command)
           })
         }
+      } else {
+        console.log("[v0] OBS: Poll response not ok:", response.status)
       }
-    } catch {
-      // Silently retry - OBS browser source often has network hiccups
+    } catch (error) {
+      console.log("[v0] OBS: Poll error:", error instanceof Error ? error.message : String(error))
     }
   }, [connected])
 

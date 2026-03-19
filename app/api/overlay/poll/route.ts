@@ -61,6 +61,11 @@ export async function GET(request: NextRequest) {
     commands = []
   }
   
+  if (commands.length > 0) {
+    console.log(`[v0] POLL: Returning ${commands.length} commands. Total queue: ${global.overlayCommandQueue.length}`)
+    commands.forEach(cmd => console.log(`[v0] POLL CMD: ${cmd.command.type}`))
+  }
+  
   return NextResponse.json({ 
     commands,
     count: commands.length,

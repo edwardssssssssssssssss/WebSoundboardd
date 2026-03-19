@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OBS Overlay Test</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #000;
+      color: #0f0;
+      font-family: monospace;
+      font-size: 12px;
+    }
+    .log {
+      background: #111;
+      border: 1px solid #0f0;
+      padding: 10px;
+      margin: 10px 0;
+      max-height: 300px;
+      overflow-y: auto;
+      border-radius: 4px;
+    }
+    .event {
+      padding: 2px 0;
+      border-bottom: 1px solid #333;
+    }
+    .event.success {
+      color: #0f0;
+    }
+    .event.error {
+      color: #f00;
+    }
+    button {
+      background: #0f0;
+      color: #000;
+      border: none;
+      padding: 10px 20px;
+      margin: 5px;
+      cursor: pointer;
+      font-family: monospace;
+      border-radius: 4px;
+    }
+    button:hover {
+      background: #0a0;
+    }
+    .status {
+      padding: 10px;
+      background: #1a1a1a;
+      border: 1px solid #0f0;
+      margin: 10px 0;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body>
+  <h1>[OBS OVERLAY TEST]</h1>
+  
+  <div class="status">
+    <p>Polling Status: <span id="status">Initializing...</span></p>
+    <p>Commands Received: <span id="count">0</span></p>
+    <p>Queue Size: <span id="queue">0</span></p>
+  </div>
+
+  <div>
+    <button onclick="testPoll()">Test Poll Now</button>
+    <button onclick="playTestSound()">Play Test Sound</button>
+    <button onclick="testBroadcast()">Send Test to Broadcast</button>
+    <button onclick="clearLog()">Clear Log</button>
+  </div>
+
+  <div class="log" id="log"></div>
+
+  <script>
+    let lastId = ''
+    let commandCount = 0
+    const logEl = document.getElementById('log')
+    const statusEl = document.getElementById('status')
+    const countEl = document.getElementById('count')
+    const queueEl = document.getElementById('queue')
+
+    function log(message, isError = false) {
+      const time = new Date().toLocaleTimeString()
+      const entry = document.createElement('div')
+      entry.className = 'event ' + (isError ? 'error' : 'success')
+      entry.textContent = `[${time}] ${message}`
+      logEl.appendChild(entry)
+      logEl.scrollTop = logEl.scrollHeight
+      console.log(message)
+    }
+
+    function clearLog() {
+      logEl.innerHTML = ''
+    }
+
+    async function testPoll() {
+      log('Polling for commands...')
+      try {
+        const response = await fetch(`/api/overlay/poll?lastId=${encodeURIComponent(lastId)}`)
+        const data = await response.json()
+        log(`Poll response: ${data.commands.length} commands, queue size: ${data.queueSize}`, false)
+        
+        queueEl.textContent = data.queueSize
+        
+        if (data.commands.length > 0) {
+          for (const cmd of data.commands) {
+            log(`Command: ${cmd.command.type}`, false)
+            lastId = cmd.id
+            commandCount++
+            countEl.textContent = commandCount
+            
+            // Execute command
+            if (cmd.command.type === 'sound') {
+              playSound(cmd.command.payload.soundUrl)
+            }
+          }
+        }
+        statusEl.textContent = 'Connected ✓'
+        statusEl.style.color = '#0f0'
+      } catch (error) {
+        log(`Poll failed: ${error.message}`, true)
+        statusEl.textContent = 'Failed ✗'
+        statusEl.style.color = '#f00'
+      }
+    }
+
+    function playSound(url) {
+      log(`Playing sound: ${url}`)
+      try {
+        const audio = new Audio(url)
+        audio.crossOrigin = 'anonymous'
+        audio.play().catch(err => log(`Audio play error: ${err.message}`, true))
+      } catch (error) {
+        log(`Sound error: ${error.message}`, true)
+      }
+    }
+
+    async function playTestSound() {
+      log('Playing test sound...')
+      playSound('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3')
+    }
+
+    async function testBroadcast() {
+      log('Sending test command to broadcast...')
+      try {
+        const response = await fetch('/api/overlay/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'test',
+            payload: { message: 'Test from overlay' }
+          })
+        })
+        const data = await response.json()
+        log(`Broadcast sent: ${JSON.stringify(data)}`, false)
+      } catch (error) {
+        log(`Broadcast failed: ${error.message}`, true)
+      }
+    }
+
+    // Auto-poll every 250ms
+    setInterval(testPoll, 250)
+    
+    log('OBS Overlay Test Started', false)
+    log('Auto-polling every 250ms...', false)
+  </script>
+</body>
+</html>

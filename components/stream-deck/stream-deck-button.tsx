@@ -120,7 +120,12 @@ export function StreamDeckButton({
   return (
     <button
       onMouseDown={handleMouseDown}
+      onTouchStart={handleMouseDown}
       onMouseUp={handleMouseUp}
+      onTouchEnd={() => {
+        handleMouseUp()
+        handleClick()
+      }}
       onMouseLeave={() => setIsPressed(false)}
       onClick={handleClick}
       style={glowStyle}

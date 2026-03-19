@@ -177,19 +177,24 @@ export default function DashboardPage() {
   // Send command to OBS overlay
   const sendOverlayCommand = useCallback(async (type: string, payload?: Record<string, unknown>) => {
     try {
-      await fetch("/api/overlay/send", {
+      console.log("[v0] Sending overlay command to OBS:", type, payload)
+      const response = await fetch("/api/overlay/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ type, payload }),
       })
+      const data = await response.json()
+      console.log("[v0] OBS command response:", data)
     } catch (error) {
-      console.error("[Dashboard] Failed to send overlay command:", error)
+      console.error("[v0] OBS command failed:", error)
     }
   }, [])
 
   const handleButtonPress = useCallback(async (id: string) => {
     const button = buttons.find((b) => b.id === id)
     if (!button || button.isEmpty) return
+
+    console.log("[v0] Button action:", button.title, "Type:", button.actionType)
 
     // Handle the button action
     switch (button.actionType) {
@@ -355,6 +360,42 @@ export default function DashboardPage() {
               onClose={handleConfigClose}
             />
           )}
+
+          {/* Test Controls */}
+          <div className="p-4 rounded-xl bg-card/50 border border-border/30 space-y-3">
+            <h3 className="text-sm font-semibold">Debug Controls</h3>
+            <div className="flex gap-2 flex-wrap">
+              <button
+                onClick={() => {
+                  console.log("[v0] TEST: Manual OBS command")
+                  sendOverlayCommand("test", { message: "Manual test command" })
+                }}
+                className="px-3 py-2 bg-red-500/20 border border-red-500/50 rounded text-xs hover:bg-red-500/30"
+              >
+                Send Test Command
+              </button>
+              <button
+                onClick={() => {
+                  console.log("[v0] TEST: Playing test audio")
+                  const audio = new Audio("https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3")
+                  audio.crossOrigin = "anonymous"
+                  audio.play().catch(e => console.error("[v0] Audio error:", e))
+                }}
+                className="px-3 py-2 bg-blue-500/20 border border-blue-500/50 rounded text-xs hover:bg-blue-500/30"
+              >
+                Test Audio
+              </button>
+              <button
+                onClick={() => {
+                  console.log("[v0] Queue size:", (global as any).overlayCommandQueue?.length || "Unknown")
+                  alert("Check console for queue size")
+                }}
+                className="px-3 py-2 bg-purple-500/20 border border-purple-500/50 rounded text-xs hover:bg-purple-500/30"
+              >
+                Check Queue
+              </button>
+            </div>
+          </div>
 
           {/* Instructions when no button selected */}
           {!selectedButton && (
