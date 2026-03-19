@@ -82,6 +82,8 @@ export default function OBSOverlayPage() {
       case "sound":
         if (command.payload?.soundUrl) {
           const audio = new Audio(command.payload.soundUrl)
+          audio.crossOrigin = "anonymous"
+          audio.volume = 1.0
           audio.play().catch(() => {})
         }
         break
@@ -93,9 +95,9 @@ export default function OBSOverlayPage() {
   }, [])
 
   useEffect(() => {
-    // Start polling
+    // Start polling - 250ms for instant feedback in OBS
     pollCommands()
-    pollIntervalRef.current = setInterval(pollCommands, 500)
+    pollIntervalRef.current = setInterval(pollCommands, 250)
 
     return () => {
       if (pollIntervalRef.current) {

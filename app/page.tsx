@@ -12,9 +12,9 @@ const defaultButtons: StreamDeckButtonConfig[] = [
   { id: "button-2", title: "BRB", iconUrl: "pause", glowColor: "oklch(0.7 0.25 330)", actionType: "obs-scene", actionPayload: "BRB" },
   { id: "button-3", title: "Starting", iconUrl: "play", glowColor: "oklch(0.75 0.2 140)", actionType: "obs-scene", actionPayload: "Starting Soon" },
   { id: "button-4", title: "Ending", iconUrl: "layers", glowColor: "oklch(0.65 0.2 25)", actionType: "obs-scene", actionPayload: "Ending" },
-  { id: "button-5", title: "Airhorn", iconUrl: "volume", glowColor: "oklch(0.8 0.2 195)", actionType: "soundboard-url", actionPayload: "" },
-  { id: "button-6", title: "Applause", iconUrl: "music", glowColor: "oklch(0.8 0.2 195)", actionType: "soundboard-url", actionPayload: "" },
-  { id: "button-7", title: "Sad Trombone", iconUrl: "music", glowColor: "oklch(0.8 0.2 195)", actionType: "soundboard-url", actionPayload: "" },
+  { id: "button-5", title: "Airhorn", iconUrl: "volume", glowColor: "oklch(0.8 0.2 195)", actionType: "soundboard-url", actionPayload: "https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3" },
+  { id: "button-6", title: "Applause", iconUrl: "music", glowColor: "oklch(0.8 0.2 195)", actionType: "soundboard-url", actionPayload: "https://assets.mixkit.co/active_storage/sfx/573/573-preview.mp3" },
+  { id: "button-7", title: "Sad Trombone", iconUrl: "music", glowColor: "oklch(0.8 0.2 195)", actionType: "soundboard-url", actionPayload: "https://assets.mixkit.co/active_storage/sfx/1798/1798-preview.mp3" },
   { id: "button-8", title: "Camera 1", iconUrl: "camera", glowColor: "oklch(0.65 0.3 300)", actionType: "obs-scene", actionPayload: "Camera 1" },
   { id: "button-9", title: "Camera 2", iconUrl: "camera", glowColor: "oklch(0.65 0.3 300)", actionType: "obs-scene", actionPayload: "Camera 2" },
   { id: "button-10", title: "Full Screen", iconUrl: "monitor", glowColor: "oklch(0.7 0.25 330)", actionType: "obs-scene", actionPayload: "Full Screen" },
@@ -22,7 +22,7 @@ const defaultButtons: StreamDeckButtonConfig[] = [
   { id: "button-12", title: "Overlay 1", iconUrl: "image", glowColor: "oklch(0.75 0.2 60)", actionType: "overlay-image", actionPayload: "" },
   { id: "button-13", title: "Overlay 2", iconUrl: "image", glowColor: "oklch(0.75 0.2 60)", actionType: "overlay-image", actionPayload: "" },
   { id: "button-14", title: "Video", iconUrl: "video", glowColor: "oklch(0.7 0.25 330)", actionType: "overlay-video", actionPayload: "" },
-  { id: "button-15", title: "Alert", iconUrl: "zap", glowColor: "oklch(0.65 0.2 25)", actionType: "soundboard-url", actionPayload: "" },
+  { id: "button-15", title: "Alert", iconUrl: "zap", glowColor: "oklch(0.65 0.2 25)", actionType: "soundboard-url", actionPayload: "https://assets.mixkit.co/active_storage/sfx/2799/2799-preview.mp3" },
 ]
 
 export default function DashboardPage() {
@@ -106,10 +106,11 @@ export default function DashboardPage() {
     }
   }, [])
 
-  // Sync state to Nest Hub
+  // Sync state and chat messages to Nest Hub
   useEffect(() => {
     const syncState = async () => {
       try {
+        // Sync main state
         await fetch("/api/sync/broadcast", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -122,12 +123,54 @@ export default function DashboardPage() {
             },
           }),
         })
+
+        // Try to sync chat messages (will be empty on initial load)
+        const iframeWindow = document.querySelector('iframe[src*="youtube.com/live_chat"]')?.contentWindow
+        if (iframeWindow) {
+          try {
+            // Poll chat messages from YouTube iframe
+            const chatMessages: Array<{ id: string; username: string; message: string; isCyan?: boolean; isPink?: boolean }> = []
+            const chatItems = iframeWindow.document?.querySelectorAll?.('yt-live-chat-text-message-renderer')
+            if (chatItems && chatItems.length > 0) {
+              Array.from(chatItems).slice(-5).forEach((item: any, idx: number) => {
+                const author = item.querySelector('#author-name')?.textContent || 'Anonymous'
+                const msg = item.querySelector('#message')?.textContent || ''
+                if (msg) {
+                  chatMessages.push({
+                    id: `msg-${idx}`,
+                    username: author,
+                    message: msg,
+                    isCyan: idx % 2 === 0,
+                    isPink: idx % 2 === 1
+                  })
+                }
+              })
+            }
+            
+            if (chatMessages.length > 0) {
+              await fetch("/api/sync/broadcast", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  clientId: "desktop",
+                  message: {
+                    type: "chat_messages",
+                    data: { messages: chatMessages },
+                    source: "desktop",
+                  },
+                }),
+              }).catch(() => {})
+            }
+          } catch {
+            // iFrame access denied, silently skip
+          }
+        }
       } catch {
         // Silently fail
       }
     }
 
-    const interval = setInterval(syncState, 2000)
+    const interval = setInterval(syncState, 1000)
     return () => clearInterval(interval)
   }, [viewers, isLive, youtubeVideoId])
 
@@ -153,10 +196,19 @@ export default function DashboardPage() {
       case "soundboard-local":
       case "soundboard-url":
         if (button.actionPayload) {
-          const audio = new Audio(button.actionPayload)
-          audio.play().catch(console.error)
-          // Also play on overlay
-          sendOverlayCommand("sound", { soundUrl: button.actionPayload })
+          try {
+            const audio = new Audio(button.actionPayload)
+            audio.crossOrigin = "anonymous"
+            audio.volume = 1.0
+            const playPromise = audio.play()
+            if (playPromise !== undefined) {
+              playPromise.catch(() => {})
+            }
+            // Also play on overlay
+            sendOverlayCommand("sound", { soundUrl: button.actionPayload })
+          } catch (error) {
+            console.error("Audio error:", error)
+          }
         }
         break
       case "obs-scene":

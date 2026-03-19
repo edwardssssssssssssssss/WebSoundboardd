@@ -109,22 +109,26 @@ export default function NestHubPage() {
     }
   }, [])
 
-  // Poll for sync messages from desktop
+  // Poll for sync messages from desktop - 500ms for responsive Nest Hub
   useEffect(() => {
+    const clientId = `nesthub-${Math.random().toString(36).substring(7)}`
+    
     const pollMessages = async () => {
       try {
-        const response = await fetch(`/api/sync/broadcast?since=${lastPollTime.current}&clientId=nesthub-${Date.now()}`)
+        const response = await fetch(`/api/sync/broadcast?since=${lastPollTime.current}&clientId=${clientId}`)
         const data = await response.json()
         lastPollTime.current = data.timestamp
 
         for (const message of data.messages) {
-          if (message.type === "state_sync") {
-            if (message.data.viewers !== undefined) setViewers(message.data.viewers)
-            if (message.data.isLive !== undefined) setIsLive(message.data.isLive)
-            if (message.data.youtubeVideoId) setYoutubeVideoId(message.data.youtubeVideoId)
-          }
-          if (message.type === "chat_messages") {
-            setChatMessages(message.data.messages || [])
+          if (message.source !== "nest-hub") {
+            if (message.type === "state_sync") {
+              if (message.data.viewers !== undefined) setViewers(message.data.viewers)
+              if (message.data.isLive !== undefined) setIsLive(message.data.isLive)
+              if (message.data.youtubeVideoId) setYoutubeVideoId(message.data.youtubeVideoId)
+            }
+            if (message.type === "chat_messages") {
+              setChatMessages(message.data.messages || [])
+            }
           }
         }
       } catch (error) {
@@ -132,7 +136,7 @@ export default function NestHubPage() {
       }
     }
 
-    pollIntervalRef.current = setInterval(pollMessages, 1000)
+    pollIntervalRef.current = setInterval(pollMessages, 500)
     return () => {
       if (pollIntervalRef.current) clearInterval(pollIntervalRef.current)
     }
@@ -362,6 +366,12 @@ export default function NestHubPage() {
                 onTouchStart={(e) => {
                   e.preventDefault()
                   handleButtonPress(button)
+                }}
+                onMouseDown={(e) => {
+                  if (e.button === 0) {
+                    e.preventDefault()
+                    handleButtonPress(button)
+                  }
                 }}
                 style={{ "--btn-glow": button.color } as React.CSSProperties}
                 className={cn(

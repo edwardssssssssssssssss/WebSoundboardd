@@ -31,17 +31,21 @@ export async function POST(request: NextRequest) {
 
     global.overlayCommandQueue.push(command)
     
-    // Keep only last 100 commands
-    if (global.overlayCommandQueue.length > 100) {
-      global.overlayCommandQueue = global.overlayCommandQueue.slice(-50)
+    // Keep only last 200 commands for better retention
+    if (global.overlayCommandQueue.length > 200) {
+      global.overlayCommandQueue = global.overlayCommandQueue.slice(-100)
     }
+
+    console.log(`[v0] Overlay command queued: ${type} (queue size: ${global.overlayCommandQueue.length})`)
 
     return NextResponse.json({ 
       success: true, 
-      message: "Command sent",
-      id: command.id
+      message: "Command queued for OBS",
+      id: command.id,
+      queueSize: global.overlayCommandQueue.length
     })
-  } catch {
+  } catch (error) {
+    console.error("[v0] Overlay send error:", error)
     return NextResponse.json({ error: "Failed to send command" }, { status: 500 })
   }
 }
